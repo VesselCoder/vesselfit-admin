@@ -1,0 +1,671 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="robots" content="noindex, nofollow">
+  <meta name="theme-color" content="#F8FAFC">
+  <title>VesselFit Admin</title>
+  <link rel="icon" type="image/webp" href="./assets/fox_splash_hd.webp">
+  <link rel="preload" href="./assets/plus-jakarta-sans.ttf" as="font" type="font/ttf" crossorigin>
+  <script>
+    (function () {
+      try {
+        var saved = localStorage.getItem("vf-admin-theme") || localStorage.getItem("vf-theme");
+        if (saved === "dark" || saved === "light") {
+          document.documentElement.setAttribute("data-theme", saved);
+        }
+      } catch (e) {}
+    })();
+  </script>
+  <link rel="stylesheet" href="./styles.css?v=100">
+</head>
+<body>
+  <!-- Экран входа администратора -->
+  <section class="auth-screen" id="auth-screen" aria-label="Вход в админ-панель">
+    <div class="auth-topbar">
+      <button
+        type="button"
+        class="icon-btn"
+        id="auth-theme-toggle"
+        aria-label="Переключить светлую и тёмную OLED-тему"
+        title="Светлая или тёмная OLED-тема"
+      >
+        <svg class="icon-sun" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <circle cx="12" cy="12" r="4"></circle>
+          <path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"></path>
+        </svg>
+        <svg class="icon-moon" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"></path>
+        </svg>
+      </button>
+    </div>
+
+    <div class="auth-panel">
+      <div class="auth-brand">
+        <img src="./assets/fox_splash_hd.webp" alt="" width="48" height="48">
+        <span class="brand-wordmark">Vessel<span>Fit</span></span>
+      </div>
+
+      <h1>Вход в консоль управления</h1>
+      <p class="auth-subtitle">
+        Доступ к базе пользователей, статистике, параметрам приложения и новостям сайта.
+      </p>
+
+      <form id="login-form" novalidate>
+        <div class="field-group">
+          <label for="admin-password">Пароль администратора</label>
+          <div class="password-wrap">
+            <input
+              type="password"
+              id="admin-password"
+              name="password"
+              autocomplete="current-password"
+              placeholder="Введите секретный пароль"
+              required
+            >
+            <button
+              type="button"
+              class="password-eye"
+              id="toggle-password-btn"
+              aria-label="Показать или скрыть пароль"
+            >Показать</button>
+          </div>
+        </div>
+
+        <p class="form-error" id="login-error" role="alert" hidden></p>
+
+        <button type="submit" class="tactile-btn tactile-btn-full" id="login-submit-btn">
+          Войти в панель
+        </button>
+      </form>
+
+      <div class="auth-footer">
+        <a class="text-link" href="https://vesselcoder.github.io/" target="_blank" rel="noopener noreferrer">Открыть официальный сайт VesselFit</a>
+      </div>
+    </div>
+  </section>
+
+  <!-- Основная рабочая область админ-панели -->
+  <div class="admin-shell" id="admin-shell" hidden>
+    <div class="sidebar-backdrop" id="sidebar-backdrop" hidden></div>
+
+    <aside class="sidebar" id="sidebar" aria-label="Навигация админ-панели">
+      <div class="sidebar-header">
+        <div class="brand">
+          <img src="./assets/fox_splash_hd.webp" alt="" width="34" height="34">
+          <div class="brand-text">
+            <span class="brand-wordmark">Vessel<span>Fit</span></span>
+            <span class="brand-sub">Панель управления</span>
+          </div>
+        </div>
+        <button type="button" class="icon-btn sidebar-close-btn" id="sidebar-close-btn" aria-label="Закрыть меню">
+          <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true">
+            <line x1="6" y1="6" x2="18" y2="18"></line>
+            <line x1="18" y1="6" x2="6" y2="18"></line>
+          </svg>
+        </button>
+      </div>
+
+      <nav class="sidebar-nav" aria-label="Разделы">
+        <button type="button" class="nav-item is-active" data-view="overview" aria-current="page">
+          <svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <rect x="3" y="3" width="7" height="9" rx="1.5"></rect>
+            <rect x="14" y="3" width="7" height="5" rx="1.5"></rect>
+            <rect x="14" y="12" width="7" height="9" rx="1.5"></rect>
+            <rect x="3" y="16" width="7" height="5" rx="1.5"></rect>
+          </svg>
+          <span class="nav-label">Обзор и статистика</span>
+        </button>
+
+        <button type="button" class="nav-item" data-view="users">
+          <svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"></path>
+            <circle cx="9" cy="7" r="4"></circle>
+            <path d="M22 21v-2a4 4 0 0 0-3-3.87"></path>
+            <path d="M16 3.13a4 4 0 0 1 0 7.75"></path>
+          </svg>
+          <span class="nav-label">Пользователи</span>
+          <span class="nav-count tabular" id="nav-users-count">0</span>
+        </button>
+
+        <button type="button" class="nav-item" data-view="news">
+          <svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M4 22h16a2 2 0 0 0 2-2V4a2 2 0 0 0-2-2H8a2 2 0 0 0-2 2v16a2 2 0 0 1-2 2Zm0 0a2 2 0 0 1-2-2v-9c0-1.1.9-2 2-2h2"></path>
+            <path d="M10 6h8"></path>
+            <path d="M10 10h8"></path>
+            <path d="M10 14h5"></path>
+          </svg>
+          <span class="nav-label">Новости сайта</span>
+          <span class="nav-count tabular" id="nav-news-count">0</span>
+        </button>
+
+        <button type="button" class="nav-item" data-view="config">
+          <svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <line x1="4" y1="21" x2="4" y2="14"></line>
+            <line x1="4" y1="10" x2="4" y2="3"></line>
+            <line x1="12" y1="21" x2="12" y2="12"></line>
+            <line x1="12" y1="8" x2="12" y2="3"></line>
+            <line x1="20" y1="21" x2="20" y2="16"></line>
+            <line x1="20" y1="12" x2="20" y2="3"></line>
+            <line x1="2" y1="14" x2="6" y2="14"></line>
+            <line x1="10" y1="8" x2="14" y2="8"></line>
+            <line x1="18" y1="16" x2="22" y2="16"></line>
+          </svg>
+          <span class="nav-label">Управление приложением</span>
+        </button>
+
+        <button type="button" class="nav-item" data-view="audit">
+          <svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <circle cx="12" cy="12" r="9"></circle>
+            <polyline points="12 7 12 12 15 15"></polyline>
+          </svg>
+          <span class="nav-label">Журнал действий</span>
+        </button>
+      </nav>
+
+      <div class="sidebar-footer">
+        <a class="sidebar-ext-link" href="https://vesselcoder.github.io/" target="_blank" rel="noopener noreferrer">
+          <span>Сайт VesselFit</span>
+          <span aria-hidden="true">↗</span>
+        </a>
+        <a class="sidebar-ext-link" href="https://vesselcoder.github.io/news.html" target="_blank" rel="noopener noreferrer">
+          <span>Страница новостей</span>
+          <span aria-hidden="true">↗</span>
+        </a>
+
+        <div class="sidebar-controls">
+          <button type="button" class="sidebar-action-btn" id="theme-toggle">
+            <span id="theme-toggle-label">Тёмная OLED-тема</span>
+          </button>
+          <button type="button" class="sidebar-action-btn is-danger" id="logout-btn">
+            Выйти
+          </button>
+        </div>
+      </div>
+    </aside>
+
+    <div class="workspace">
+      <header class="topbar">
+        <div class="topbar-left">
+          <button type="button" class="icon-btn mobile-menu-btn" id="mobile-menu-btn" aria-label="Открыть навигацию" aria-controls="sidebar" aria-expanded="false">
+            <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true">
+              <line x1="4" y1="7" x2="20" y2="7"></line>
+              <line x1="4" y1="12" x2="20" y2="12"></line>
+              <line x1="4" y1="17" x2="20" y2="17"></line>
+            </svg>
+          </button>
+          <div class="topbar-titles">
+            <h1 id="page-title">Обзор и статистика</h1>
+            <p id="page-subtitle">Сводка по аккаунтам, активности почты и сервисам Yandex Cloud.</p>
+          </div>
+        </div>
+
+        <div class="topbar-right">
+          <span class="sync-time tabular" id="last-sync-time">Обновление...</span>
+          <button type="button" class="secondary-btn" id="refresh-btn">Обновить</button>
+        </div>
+      </header>
+
+      <main class="content">
+        <!-- Раздел 1: Обзор и статистика -->
+        <section class="view-section" id="view-overview" aria-label="Обзор и статистика">
+          <div class="kpi-strip">
+            <div class="kpi-cell">
+              <span class="kpi-label">Всего пользователей</span>
+              <strong class="kpi-value tabular" id="kpi-total-users">0</strong>
+              <span class="kpi-sub tabular" id="kpi-new-users">+0 за 24 ч, +0 за 7 д</span>
+            </div>
+            <div class="kpi-cell">
+              <span class="kpi-label">Активные аккаунты</span>
+              <strong class="kpi-value tabular" id="kpi-active-users">0</strong>
+              <span class="kpi-sub tabular" id="kpi-blocked-users">Заблокировано: 0</span>
+            </div>
+            <div class="kpi-cell">
+              <span class="kpi-label">Коды почты за 24 ч</span>
+              <strong class="kpi-value tabular" id="kpi-codes-24h">0</strong>
+              <span class="kpi-sub tabular" id="kpi-codes-detail">Активных сейчас: 0</span>
+            </div>
+            <div class="kpi-cell">
+              <span class="kpi-label">Новости на сайте</span>
+              <strong class="kpi-value tabular" id="kpi-news-published">0</strong>
+              <span class="kpi-sub tabular" id="kpi-news-drafts">Черновиков: 0</span>
+            </div>
+          </div>
+
+          <div class="overview-grid">
+            <section class="panel" aria-label="Динамика регистраций">
+              <div class="panel-head">
+                <h2>Регистрации за 14 дней</h2>
+                <span class="panel-meta tabular" id="chart-30d-summary">За 30 дней: 0</span>
+              </div>
+              <div class="chart-wrap" id="registrations-chart" role="img" aria-label="График регистраций пользователей за последние 14 дней"></div>
+            </section>
+
+            <section class="panel" aria-label="Состояние сервисов">
+              <div class="panel-head">
+                <h2>Состояние сервисов</h2>
+                <button type="button" class="text-link-btn" data-jump="config">Настроить</button>
+              </div>
+              <dl class="status-list" id="service-status-list">
+                <div class="status-row">
+                  <dt>База данных YDB</dt>
+                  <dd id="svc-ydb">Проверка...</dd>
+                </div>
+                <div class="status-row">
+                  <dt>Почтовый шлюз SMTP</dt>
+                  <dd id="svc-smtp">Проверка...</dd>
+                </div>
+                <div class="status-row">
+                  <dt>Регистрация аккаунтов</dt>
+                  <dd id="svc-reg">Проверка...</dd>
+                </div>
+                <div class="status-row">
+                  <dt>Режим техработ</dt>
+                  <dd id="svc-maint">Проверка...</dd>
+                </div>
+                <div class="status-row">
+                  <dt>Актуальная версия</dt>
+                  <dd class="tabular" id="svc-version">Проверка...</dd>
+                </div>
+                <div class="status-row">
+                  <dt>Реклама РСЯ и награда</dt>
+                  <dd class="tabular" id="svc-ads">Проверка...</dd>
+                </div>
+              </dl>
+            </section>
+          </div>
+
+          <section class="panel" aria-label="Последние события">
+            <div class="panel-head">
+              <h2>Последние события</h2>
+              <button type="button" class="text-link-btn" data-jump="audit">Открыть весь журнал</button>
+            </div>
+            <div class="table-scroll">
+              <table class="data-table">
+                <thead>
+                  <tr>
+                    <th>Время</th>
+                    <th>Событие</th>
+                    <th>Объект</th>
+                    <th>Подробности</th>
+                  </tr>
+                </thead>
+                <tbody id="overview-audit-body"></tbody>
+              </table>
+            </div>
+            <p class="table-empty-note" id="overview-audit-empty" hidden>Событий пока нет.</p>
+          </section>
+        </section>
+
+        <!-- Раздел 2: Пользователи -->
+        <section class="view-section" id="view-users" aria-label="Пользователи" hidden>
+          <div class="toolbar">
+            <div class="search-box">
+              <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <circle cx="11" cy="11" r="8"></circle>
+                <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
+              </svg>
+              <input type="search" id="users-search" placeholder="Поиск по email, имени или заметке">
+            </div>
+
+            <div class="toolbar-right">
+              <div class="segmented-bar" role="tablist" aria-label="Фильтр статуса пользователей" id="users-status-tabs">
+                <button type="button" class="seg-tab is-active" role="tab" aria-selected="true" data-user-status="all">Все</button>
+                <button type="button" class="seg-tab" role="tab" aria-selected="false" data-user-status="active">Активные</button>
+                <button type="button" class="seg-tab" role="tab" aria-selected="false" data-user-status="blocked">Заблокированные</button>
+              </div>
+              <button type="button" class="secondary-btn" id="export-csv-btn">Экспорт CSV</button>
+            </div>
+          </div>
+
+          <section class="panel panel-flush">
+            <div class="table-scroll">
+              <table class="data-table">
+                <thead>
+                  <tr>
+                    <th>Пользователь</th>
+                    <th>Зарегистрирован</th>
+                    <th>Обновлён</th>
+                    <th>Статус</th>
+                    <th>Заметка</th>
+                    <th class="col-actions">Действия</th>
+                  </tr>
+                </thead>
+                <tbody id="users-table-body"></tbody>
+              </table>
+            </div>
+
+            <div class="empty-block" id="users-empty" hidden>
+              <img src="./assets/fox_notes.webp" alt="" width="112" height="112">
+              <h2>Пользователей не найдено</h2>
+              <p id="users-empty-text">В таблице YDB пока нет учётных записей или ни один аккаунт не подошёл под фильтр.</p>
+            </div>
+          </section>
+        </section>
+
+        <!-- Раздел 3: Новости сайта -->
+        <section class="view-section" id="view-news" aria-label="Новости сайта" hidden>
+          <div class="toolbar">
+            <div class="segmented-bar" role="tablist" aria-label="Фильтр новостей" id="news-status-tabs">
+              <button type="button" class="seg-tab is-active" role="tab" aria-selected="true" data-news-filter="all">Все</button>
+              <button type="button" class="seg-tab" role="tab" aria-selected="false" data-news-filter="published">Опубликованные</button>
+              <button type="button" class="seg-tab" role="tab" aria-selected="false" data-news-filter="draft">Черновики</button>
+            </div>
+
+            <div class="toolbar-right">
+              <a class="text-link" href="https://vesselcoder.github.io/news.html" target="_blank" rel="noopener noreferrer">Открыть на сайте ↗</a>
+              <button type="button" class="tactile-btn tactile-btn-sm" id="add-news-btn">Новая новость</button>
+            </div>
+          </div>
+
+          <section class="panel panel-flush">
+            <div class="news-admin-list" id="news-admin-list"></div>
+
+            <div class="empty-block" id="news-admin-empty" hidden>
+              <img src="./assets/fox_notes.webp" alt="" width="118" height="118">
+              <h2>Новостей пока нет</h2>
+              <p>Создайте первую публикацию: сразу после включения публикации она появится на странице news.html официального сайта.</p>
+            </div>
+          </section>
+        </section>
+
+        <!-- Раздел 4: Управление приложением -->
+        <section class="view-section" id="view-config" aria-label="Управление приложением" hidden>
+          <form class="panel config-form" id="config-form">
+            <div class="config-block">
+              <div class="config-block-head">
+                <h2>Доступ и технические работы</h2>
+                <p>Управляйте регистрацией новых пользователей и глобальным режимом обслуживания.</p>
+              </div>
+
+              <div class="config-fields">
+                <label class="switch-row" for="cfg-maintenance-mode">
+                  <span class="switch-copy">
+                    <strong>Режим технических работ</strong>
+                    <span>Показывает заглушку вместо обычной работы клиентского приложения.</span>
+                  </span>
+                  <input type="checkbox" class="switch-input" id="cfg-maintenance-mode">
+                </label>
+
+                <div class="field-group">
+                  <label for="cfg-maintenance-message">Сообщение при техработах</label>
+                  <input type="text" id="cfg-maintenance-message" maxlength="400" placeholder="Идут плановые технические работы. Скоро вернёмся!">
+                </div>
+
+                <label class="switch-row" for="cfg-registration-enabled">
+                  <span class="switch-copy">
+                    <strong>Разрешить регистрацию новых аккаунтов</strong>
+                    <span>При отключении сервер отклоняет отправку кодов подтверждения новым пользователям.</span>
+                  </span>
+                  <input type="checkbox" class="switch-input" id="cfg-registration-enabled">
+                </label>
+              </div>
+            </div>
+
+            <div class="config-block">
+              <div class="config-block-head">
+                <h2>Версии Android и RuStore</h2>
+                <p>Пороги обновлений и ссылка на карточку приложения.</p>
+              </div>
+
+              <div class="config-fields">
+                <div class="field-grid-3">
+                  <div class="field-group">
+                    <label for="cfg-min-version-code">Минимальный код версии</label>
+                    <input type="number" id="cfg-min-version-code" min="1" max="99999" required>
+                  </div>
+                  <div class="field-group">
+                    <label for="cfg-latest-version-code">Актуальный код версии</label>
+                    <input type="number" id="cfg-latest-version-code" min="1" max="99999" required>
+                  </div>
+                  <div class="field-group">
+                    <label for="cfg-latest-version-name">Название версии</label>
+                    <input type="text" id="cfg-latest-version-name" maxlength="40" placeholder="2.7.10" required>
+                  </div>
+                </div>
+
+                <div class="field-group">
+                  <label for="cfg-rustore-url">Ссылка на VesselFit в RuStore</label>
+                  <input type="url" id="cfg-rustore-url" maxlength="500" placeholder="https://www.rustore.ru/catalog/app/ru.vesselfit.app">
+                </div>
+              </div>
+            </div>
+
+            <div class="config-block">
+              <div class="config-block-head">
+                <h2>Монетизация и награды</h2>
+                <p>Настройки РСЯ (Yandex Mobile Ads) и вознаграждения монетами в магазине.</p>
+              </div>
+
+              <div class="config-fields">
+                <label class="switch-row" for="cfg-ads-enabled">
+                  <span class="switch-copy">
+                    <strong>Реклама РСЯ включена</strong>
+                    <span>Глобальный рубильник рекламных блоков в приложении.</span>
+                  </span>
+                  <input type="checkbox" class="switch-input" id="cfg-ads-enabled">
+                </label>
+
+                <label class="switch-row" for="cfg-interstitial-enabled">
+                  <span class="switch-copy">
+                    <strong>Межстраничная реклама</strong>
+                    <span>Показ полноэкранных блоков после завершения тренировок.</span>
+                  </span>
+                  <input type="checkbox" class="switch-input" id="cfg-interstitial-enabled">
+                </label>
+
+                <div class="field-group field-narrow">
+                  <label for="cfg-rewarded-coins">Награда монет за видеорекламу</label>
+                  <input type="number" id="cfg-rewarded-coins" min="0" max="5000" required>
+                </div>
+              </div>
+            </div>
+
+            <div class="config-block">
+              <div class="config-block-head">
+                <h2>Объявление и зеркала моделей ИИ</h2>
+                <p>Баннер внутри приложения и адреса манифестов локальных нейросетей.</p>
+              </div>
+
+              <div class="config-fields">
+                <label class="switch-row" for="cfg-announcement-enabled">
+                  <span class="switch-copy">
+                    <strong>Показывать объявление в приложении</strong>
+                    <span>Отображает информационное сообщение пользователям из публичного конфига.</span>
+                  </span>
+                  <input type="checkbox" class="switch-input" id="cfg-announcement-enabled">
+                </label>
+
+                <div class="field-group">
+                  <label for="cfg-announcement-title">Заголовок объявления</label>
+                  <input type="text" id="cfg-announcement-title" maxlength="160" placeholder="Например: Новые образы Флинта">
+                </div>
+
+                <div class="field-group">
+                  <label for="cfg-announcement-text">Текст объявления</label>
+                  <textarea id="cfg-announcement-text" rows="3" maxlength="500" placeholder="Короткий текст для пользователей приложения"></textarea>
+                </div>
+
+                <div class="field-group">
+                  <label for="cfg-manifest-primary">Основной URL манифеста моделей (GitHub)</label>
+                  <input type="url" id="cfg-manifest-primary" maxlength="500">
+                </div>
+
+                <div class="field-group">
+                  <label for="cfg-manifest-mirror">Зеркало манифеста моделей (Hugging Face)</label>
+                  <input type="url" id="cfg-manifest-mirror" maxlength="500">
+                </div>
+              </div>
+            </div>
+
+            <div class="config-footer">
+              <div class="config-footer-meta">
+                <span class="tabular" id="cfg-updated-label">Ещё не сохранялось</span>
+                <a class="text-link" href="https://functions.yandexcloud.net/d4etiipheuend1karoir?action=public_config" target="_blank" rel="noopener noreferrer">Открыть public_config JSON ↗</a>
+              </div>
+              <button type="submit" class="tactile-btn" id="save-config-btn">Сохранить настройки</button>
+            </div>
+          </form>
+        </section>
+
+        <!-- Раздел 5: Журнал действий -->
+        <section class="view-section" id="view-audit" aria-label="Журнал действий" hidden>
+          <section class="panel panel-flush">
+            <div class="table-scroll">
+              <table class="data-table">
+                <thead>
+                  <tr>
+                    <th>Дата и время</th>
+                    <th>Событие</th>
+                    <th>Объект</th>
+                    <th>Подробности</th>
+                  </tr>
+                </thead>
+                <tbody id="audit-table-body"></tbody>
+              </table>
+            </div>
+            <div class="empty-block" id="audit-empty" hidden>
+              <h2>Журнал пока пуст</h2>
+              <p>Все входы, публикации новостей, изменения конфигурации и действия с аккаунтами записываются в YDB автоматически.</p>
+            </div>
+          </section>
+        </section>
+      </main>
+    </div>
+  </div>
+
+  <!-- Модальное окно: Редактирование пользователя -->
+  <div class="modal-overlay" id="modal-user" role="dialog" aria-modal="true" aria-labelledby="modal-user-title" hidden>
+    <div class="modal-card">
+      <div class="modal-head">
+        <h2 id="modal-user-title">Карточка пользователя</h2>
+        <button type="button" class="icon-btn" data-close-modal="modal-user" aria-label="Закрыть окно">
+          <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true">
+            <line x1="6" y1="6" x2="18" y2="18"></line>
+            <line x1="18" y1="6" x2="6" y2="18"></line>
+          </svg>
+        </button>
+      </div>
+
+      <form id="user-edit-form" class="modal-body">
+        <input type="hidden" id="edit-user-email">
+        <p class="modal-target" id="edit-user-email-label"></p>
+
+        <div class="field-group">
+          <label for="edit-user-name">Отображаемое имя (для админки)</label>
+          <input type="text" id="edit-user-name" maxlength="120" placeholder="Например: Алексей (тестер)">
+        </div>
+
+        <div class="field-group">
+          <label for="edit-user-note">Внутренняя заметка</label>
+          <textarea id="edit-user-note" rows="3" maxlength="500" placeholder="Причина ограничения, обращение в поддержку или пометка"></textarea>
+        </div>
+
+        <label class="switch-row" for="edit-user-blocked">
+          <span class="switch-copy">
+            <strong>Ограничить аккаунт</strong>
+            <span>Блокирует сброс пароля, подтверждение и смену почты через сервер.</span>
+          </span>
+          <input type="checkbox" class="switch-input" id="edit-user-blocked">
+        </label>
+
+        <div class="modal-actions">
+          <button type="button" class="secondary-btn" data-close-modal="modal-user">Отмена</button>
+          <button type="submit" class="tactile-btn tactile-btn-sm" id="save-user-btn">Сохранить</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Модальное окно: Создание и редактирование новости -->
+  <div class="modal-overlay" id="modal-news" role="dialog" aria-modal="true" aria-labelledby="modal-news-title" hidden>
+    <div class="modal-card modal-card-lg">
+      <div class="modal-head">
+        <h2 id="modal-news-title">Новая публикация</h2>
+        <button type="button" class="icon-btn" data-close-modal="modal-news" aria-label="Закрыть окно">
+          <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true">
+            <line x1="6" y1="6" x2="18" y2="18"></line>
+            <line x1="18" y1="6" x2="6" y2="18"></line>
+          </svg>
+        </button>
+      </div>
+
+      <form id="news-edit-form" class="modal-body">
+        <input type="hidden" id="edit-news-id">
+
+        <div class="field-group">
+          <label for="edit-news-title">Заголовок новости</label>
+          <input type="text" id="edit-news-title" minlength="3" maxlength="180" placeholder="Например: Обновление VesselFit 2.7.10" required>
+        </div>
+
+        <div class="field-group">
+          <label for="edit-news-category">Категория</label>
+          <select id="edit-news-category">
+            <option value="release">Релиз</option>
+            <option value="tech">ИИ и облако</option>
+            <option value="update">Обновление</option>
+            <option value="community">Сообщество</option>
+          </select>
+        </div>
+
+        <div class="field-group">
+          <div class="field-label-row">
+            <label for="edit-news-body">Текст новости</label>
+            <span class="char-counter tabular" id="news-body-counter">0 / 4000</span>
+          </div>
+          <textarea id="edit-news-body" rows="6" minlength="5" maxlength="4000" placeholder="Расскажите о главных изменениях. Переносы строк разделяют текст на абзацы на сайте." required></textarea>
+        </div>
+
+        <label class="switch-row" for="edit-news-published">
+          <span class="switch-copy">
+            <strong>Опубликовать на сайте</strong>
+            <span>Новость сразу станет видна посетителям на странице news.html.</span>
+          </span>
+          <input type="checkbox" class="switch-input" id="edit-news-published" checked>
+        </label>
+
+        <label class="switch-row" for="edit-news-pinned">
+          <span class="switch-copy">
+            <strong>Закрепить вверху ленты</strong>
+            <span>Закреплённые записи отображаются первыми независимо от даты.</span>
+          </span>
+          <input type="checkbox" class="switch-input" id="edit-news-pinned">
+        </label>
+
+        <div class="modal-actions">
+          <button type="button" class="secondary-btn" data-close-modal="modal-news">Отмена</button>
+          <button type="submit" class="tactile-btn tactile-btn-sm" id="save-news-btn">Сохранить новость</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Модальное окно: Подтверждение удаления -->
+  <div class="modal-overlay" id="modal-confirm" role="dialog" aria-modal="true" aria-labelledby="modal-confirm-title" hidden>
+    <div class="modal-card modal-card-sm">
+      <div class="modal-head">
+        <h2 id="modal-confirm-title">Подтвердите удаление</h2>
+        <button type="button" class="icon-btn" data-close-modal="modal-confirm" aria-label="Закрыть окно">
+          <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true">
+            <line x1="6" y1="6" x2="18" y2="18"></line>
+            <line x1="18" y1="6" x2="6" y2="18"></line>
+          </svg>
+        </button>
+      </div>
+      <div class="modal-body">
+        <p class="confirm-text" id="modal-confirm-text"></p>
+        <div class="modal-actions">
+          <button type="button" class="secondary-btn" data-close-modal="modal-confirm">Отмена</button>
+          <button type="button" class="tactile-btn tactile-btn-sm tactile-btn-danger" id="modal-confirm-ok">Удалить</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Всплывающее уведомление -->
+  <div class="toast-region" id="toast-region" aria-live="polite" aria-atomic="true"></div>
+
+  <script src="./app.js?v=100" defer></script>
+</body>
+</html>

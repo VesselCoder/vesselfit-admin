@@ -18,7 +18,7 @@
       } catch (e) {}
     })();
   </script>
-  <link rel="stylesheet" href="./styles.css?v=100">
+  <link rel="stylesheet" href="./styles.css?v=110">
 </head>
 <body>
   <!-- Экран входа администратора -->
@@ -212,34 +212,51 @@
         <section class="view-section" id="view-overview" aria-label="Обзор и статистика">
           <div class="kpi-strip">
             <div class="kpi-cell">
+              <span class="kpi-label">DAU сегодня</span>
+              <strong class="kpi-value tabular" id="kpi-dau-today">0</strong>
+              <span class="kpi-sub tabular" id="kpi-wau-mau">WAU: 0 · MAU: 0</span>
+            </div>
+            <div class="kpi-cell">
+              <span class="kpi-label">Тренировок сегодня</span>
+              <strong class="kpi-value tabular" id="kpi-workouts-today">0</strong>
+              <span class="kpi-sub tabular" id="kpi-workouts-total">За 7 д: 0 · Всего: 0</span>
+            </div>
+            <div class="kpi-cell">
+              <span class="kpi-label">Активные стрики</span>
+              <strong class="kpi-value tabular" id="kpi-active-streaks">0</strong>
+              <span class="kpi-sub tabular" id="kpi-streak-detail">Средний: 0 дн · Рекорд: 0 дн</span>
+            </div>
+            <div class="kpi-cell">
               <span class="kpi-label">Всего пользователей</span>
               <strong class="kpi-value tabular" id="kpi-total-users">0</strong>
               <span class="kpi-sub tabular" id="kpi-new-users">+0 за 24 ч, +0 за 7 д</span>
             </div>
             <div class="kpi-cell">
-              <span class="kpi-label">Активные аккаунты</span>
-              <strong class="kpi-value tabular" id="kpi-active-users">0</strong>
-              <span class="kpi-sub tabular" id="kpi-blocked-users">Заблокировано: 0</span>
+              <span class="kpi-label">Монет в обороте</span>
+              <strong class="kpi-value tabular" id="kpi-coins-total">0</strong>
+              <span class="kpi-sub tabular" id="kpi-grants-pending">Ожидают выдачи: 0</span>
             </div>
             <div class="kpi-cell">
-              <span class="kpi-label">Коды почты за 24 ч</span>
-              <strong class="kpi-value tabular" id="kpi-codes-24h">0</strong>
-              <span class="kpi-sub tabular" id="kpi-codes-detail">Активных сейчас: 0</span>
-            </div>
-            <div class="kpi-cell">
-              <span class="kpi-label">Новости на сайте</span>
-              <strong class="kpi-value tabular" id="kpi-news-published">0</strong>
-              <span class="kpi-sub tabular" id="kpi-news-drafts">Черновиков: 0</span>
+              <span class="kpi-label">Сканы еды и новости</span>
+              <strong class="kpi-value tabular" id="kpi-food-scans">0</strong>
+              <span class="kpi-sub tabular" id="kpi-news-summary">Сегодня: 0 · Новостей: 0</span>
             </div>
           </div>
 
           <div class="overview-grid">
-            <section class="panel" aria-label="Динамика регистраций">
+            <section class="panel" aria-label="Динамика активности">
               <div class="panel-head">
-                <h2>Регистрации за 14 дней</h2>
-                <span class="panel-meta tabular" id="chart-30d-summary">За 30 дней: 0</span>
+                <h2 id="overview-chart-title">DAU за 14 дней</h2>
+                <div class="chart-head-right">
+                  <div class="segmented-bar segmented-bar-compact" role="tablist" aria-label="Метрика графика" id="overview-chart-tabs">
+                    <button type="button" class="seg-tab is-active" role="tab" aria-selected="true" data-chart-mode="dau">DAU</button>
+                    <button type="button" class="seg-tab" role="tab" aria-selected="false" data-chart-mode="workouts">Тренировки</button>
+                    <button type="button" class="seg-tab" role="tab" aria-selected="false" data-chart-mode="registrations">Регистрации</button>
+                  </div>
+                  <span class="panel-meta tabular" id="chart-30d-summary">MAU 30 дн: 0</span>
+                </div>
               </div>
-              <div class="chart-wrap" id="registrations-chart" role="img" aria-label="График регистраций пользователей за последние 14 дней"></div>
+              <div class="chart-wrap" id="registrations-chart" role="img" aria-label="График активности и регистраций за последние 14 дней"></div>
             </section>
 
             <section class="panel" aria-label="Состояние сервисов">
@@ -312,9 +329,18 @@
             <div class="toolbar-right">
               <div class="segmented-bar" role="tablist" aria-label="Фильтр статуса пользователей" id="users-status-tabs">
                 <button type="button" class="seg-tab is-active" role="tab" aria-selected="true" data-user-status="all">Все</button>
+                <button type="button" class="seg-tab" role="tab" aria-selected="false" data-user-status="online_today">Сегодня</button>
                 <button type="button" class="seg-tab" role="tab" aria-selected="false" data-user-status="active">Активные</button>
                 <button type="button" class="seg-tab" role="tab" aria-selected="false" data-user-status="blocked">Заблокированные</button>
               </div>
+              <select class="sort-select" id="users-sort" aria-label="Сортировка пользователей">
+                <option value="last_seen">По визиту</option>
+                <option value="streak">По стрику</option>
+                <option value="workouts">По тренировкам</option>
+                <option value="coins">По монетам</option>
+                <option value="created">По регистрации</option>
+              </select>
+              <button type="button" class="tactile-btn tactile-btn-sm" id="grant-all-btn">Подарок всем</button>
               <button type="button" class="secondary-btn" id="export-csv-btn">Экспорт CSV</button>
             </div>
           </div>
@@ -325,10 +351,11 @@
                 <thead>
                   <tr>
                     <th>Пользователь</th>
-                    <th>Зарегистрирован</th>
-                    <th>Обновлён</th>
+                    <th>Стрик</th>
+                    <th>Тренировки</th>
+                    <th>Монеты</th>
+                    <th>Активность</th>
                     <th>Статус</th>
-                    <th>Заметка</th>
                     <th class="col-actions">Действия</th>
                   </tr>
                 </thead>
@@ -341,6 +368,28 @@
               <h2>Пользователей не найдено</h2>
               <p id="users-empty-text">В таблице YDB пока нет учётных записей или ни один аккаунт не подошёл под фильтр.</p>
             </div>
+          </section>
+
+          <section class="panel panel-flush grants-panel" aria-label="История выданных наград">
+            <div class="grants-panel-head">
+              <h2>Выданные монеты и бонусы</h2>
+              <span class="panel-meta tabular" id="grants-total-meta">Всего: 0</span>
+            </div>
+            <div class="table-scroll">
+              <table class="data-table">
+                <thead>
+                  <tr>
+                    <th>Дата</th>
+                    <th>Пользователь</th>
+                    <th>Награда</th>
+                    <th>Сообщение</th>
+                    <th>Статус доставки</th>
+                  </tr>
+                </thead>
+                <tbody id="grants-table-body"></tbody>
+              </table>
+            </div>
+            <p class="table-empty-note" id="grants-empty" style="padding: 0 22px 18px;" hidden>Выданных наград пока нет. Нажмите «Монеты» напротив пользователя или «Подарок всем».</p>
           </section>
         </section>
 
@@ -641,6 +690,63 @@
     </div>
   </div>
 
+  <!-- Модальное окно: Выдача монет, стрика и заморозок (VesselFit LiveOps SDK) -->
+  <div class="modal-overlay" id="modal-grant" role="dialog" aria-modal="true" aria-labelledby="modal-grant-title" hidden>
+    <div class="modal-card">
+      <div class="modal-head">
+        <h2 id="modal-grant-title">Выдать монеты и бонусы</h2>
+        <button type="button" class="icon-btn" data-close-modal="modal-grant" aria-label="Закрыть окно">
+          <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true">
+            <line x1="6" y1="6" x2="18" y2="18"></line>
+            <line x1="18" y1="6" x2="6" y2="18"></line>
+          </svg>
+        </button>
+      </div>
+
+      <form id="grant-form" class="modal-body">
+        <input type="hidden" id="grant-target-email">
+        <p class="modal-target" id="grant-target-label"></p>
+
+        <div class="field-group">
+          <label>Быстрый выбор монет</label>
+          <div class="grant-presets" id="grant-coin-presets">
+            <button type="button" class="preset-btn" data-coins="50">+50</button>
+            <button type="button" class="preset-btn" data-coins="100">+100</button>
+            <button type="button" class="preset-btn" data-coins="250">+250</button>
+            <button type="button" class="preset-btn" data-coins="500">+500</button>
+            <button type="button" class="preset-btn" data-coins="1000">+1000</button>
+            <button type="button" class="preset-btn" data-coins="-100">-100</button>
+          </div>
+        </div>
+
+        <div class="field-grid-3">
+          <div class="field-group">
+            <label for="grant-coins">Монеты (+/-)</label>
+            <input type="number" id="grant-coins" value="100" min="-100000" max="100000" required>
+          </div>
+          <div class="field-group">
+            <label for="grant-streak">Стрик, дн</label>
+            <input type="number" id="grant-streak" value="0" min="-30" max="365">
+          </div>
+          <div class="field-group">
+            <label for="grant-freezes">Заморозки</label>
+            <input type="number" id="grant-freezes" value="0" min="0" max="10">
+          </div>
+        </div>
+
+        <div class="field-group">
+          <label for="grant-reason">Сообщение пользователю от Флинта</label>
+          <input type="text" id="grant-reason" maxlength="240" value="Подарок от команды VesselFit!" placeholder="Например: Спасибо за активность в бете!">
+        </div>
+
+        <div class="modal-actions">
+          <button type="button" class="secondary-btn" data-close-modal="modal-grant">Отмена</button>
+          <button type="submit" class="tactile-btn tactile-btn-sm" id="grant-submit-btn">Отправить награду</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
   <!-- Модальное окно: Подтверждение удаления -->
   <div class="modal-overlay" id="modal-confirm" role="dialog" aria-modal="true" aria-labelledby="modal-confirm-title" hidden>
     <div class="modal-card modal-card-sm">
@@ -666,6 +772,6 @@
   <!-- Всплывающее уведомление -->
   <div class="toast-region" id="toast-region" aria-live="polite" aria-atomic="true"></div>
 
-  <script src="./app.js?v=100" defer></script>
+  <script src="./app.js?v=110" defer></script>
 </body>
 </html>

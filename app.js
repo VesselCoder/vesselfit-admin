@@ -16,6 +16,8 @@
     admin_login: "Вход в панель",
     user_updated: "Пользователь изменён",
     user_deleted: "Пользователь удалён",
+    grant_created: "Выдана награда",
+    grant_broadcast: "Массовый подарок",
     news_created: "Новость создана",
     news_updated: "Новость обновлена",
     news_deleted: "Новость удалена",
@@ -25,11 +27,11 @@
   var VIEW_META = {
     overview: {
       title: "Обзор и статистика",
-      subtitle: "Сводка по аккаунтам, активности почты и сервисам Yandex Cloud."
+      subtitle: "DAU, тренировки, стрики, баланс монет и состояние сервисов Yandex Cloud."
     },
     users: {
-      title: "Пользователи",
-      subtitle: "Поиск, заметки, временные ограничения и удаление серверных учётных записей."
+      title: "Пользователи и LiveOps",
+      subtitle: "Стрики, тренировки, монеты, выдача бонусов через VesselFit SDK и управление доступом."
     },
     news: {
       title: "Новости сайта",
@@ -54,7 +56,10 @@
     config: null,
     users: [],
     userStatusFilter: "all",
+    userSortBy: "last_seen",
     userQuery: "",
+    grants: [],
+    chartMode: "dau",
     news: [],
     newsFilter: "all",
     audit: [],
@@ -486,12 +491,18 @@
   }
 
   function loadUsers() {
-    return apiCall("admin_list_users", {
-      query: state.userQuery,
-      status: state.userStatusFilter
-    }).then(function (data) {
-      state.users = data.users || [];
+    return Promise.all([
+      apiCall("admin_list_users", {
+        query: state.userQuery,
+        status: state.userStatusFilter,
+        sort_by: state.userSortBy
+      }),
+      apiCall("admin_list_grants")
+    ]).then(function (results) {
+      state.users = (results[0] && results[0].users) || [];
+      state.grants = (results[1] && results[1].grants) || [];
       renderUsersTable();
+      renderGrantsTable();
       updateSyncTimestamp();
     });
   }
@@ -565,32 +576,39 @@
     if (!stats) return;
 
     var total = stats.total_users || 0;
-    var blocked = stats.blocked_users || 0;
-    var active = Math.max(0, total - blocked);
+    var dau = stats.dau_today || 0;
+    var wau = stats.wau_7d || 0;
+    var mau = stats.mau_30d || 0;
+
+    document.getElementById("kpi-dau-today").textContent = String(dau);
+    document.getElementById("kpi-wau-mau").textContent = "WAU: " + wau + " · MAU: " + mau;
+
+    document.getElementById("kpi-workouts-today").textContent = String(stats.workouts_today || 0);
+    document.getElementById("kpi-workouts-total").textContent =
+      "За 7 д: " + (stats.workouts_7d || 0) + " · Всего: " + (stats.workouts_total || 0);
+
+    document.getElementById("kpi-active-streaks").textContent = String(stats.active_streaks_count || 0);
+    document.getElementById("kpi-streak-detail").textContent =
+      "Средний: " + (stats.avg_streak || 0) + " дн · Рекорд: " + (stats.max_streak || 0) + " дн";
 
     document.getElementById("kpi-total-users").textContent = String(total);
     document.getElementById("kpi-new-users").textContent =
       "+" + (stats.new_users_24h || 0) + " за 24 ч, +" + (stats.new_users_7d || 0) + " за 7 д";
 
-    document.getElementById("kpi-active-users").textContent = String(active);
-    document.getElementById("kpi-blocked-users").textContent = "Заблокировано: " + blocked;
+    document.getElementById("kpi-coins-total").textContent = String(stats.total_coins_circulation || 0);
+    document.getElementById("kpi-grants-pending").textContent =
+      "Ожидают выдачи: " + (stats.pending_grants_count || 0);
 
-    document.getElementById("kpi-codes-24h").textContent = String(stats.codes_24h || 0);
-    document.getElementById("kpi-codes-detail").textContent =
-      "Активных: " + (stats.active_codes || 0) + ", использовано: " + (stats.used_codes_24h || 0);
-
-    document.getElementById("kpi-news-published").textContent = String(stats.news_published || 0);
-    document.getElementById("kpi-news-drafts").textContent = "Черновиков: " + (stats.news_drafts || 0);
+    document.getElementById("kpi-food-scans").textContent = String(stats.food_scans_total || 0);
+    document.getElementById("kpi-news-summary").textContent =
+      "Сегодня: " + (stats.food_scans_today || 0) + " · Новостей: " + (stats.news_published || 0);
 
     var navUsers = document.getElementById("nav-users-count");
     var navNews = document.getElementById("nav-news-count");
     if (navUsers) navUsers.textContent = String(total);
     if (navNews) navNews.textContent = String(stats.news_total || 0);
 
-    var summary30 = document.getElementById("chart-30d-summary");
-    if (summary30) summary30.textContent = "За 30 дней: " + (stats.new_users_30d || 0);
-
-    renderRegistrationsChart(stats.registrations_by_day || []);
+    renderSelectedOverviewChart(stats);
 
     if (svc) {
       setStatusCell("svc-ydb", svc.ydb_connected ? "Подключена (Serverless)" : "Нет соединения", svc.ydb_connected ? "tone-ok" : "tone-danger");
@@ -599,7 +617,7 @@
     if (cfg) {
       setStatusCell("svc-reg", cfg.registration_enabled ? "Открыта" : "Приостановлена", cfg.registration_enabled ? "tone-ok" : "tone-warn");
       setStatusCell("svc-maint", cfg.maintenance_mode ? "Включены техработы" : "Штатный режим", cfg.maintenance_mode ? "tone-danger" : "tone-ok");
-      setStatusCell("svc-version", "v" + (cfg.latest_version_name || "2.7.10") + " (код " + (cfg.latest_version_code || 31) + ", мин " + (cfg.min_version_code || 28) + ")", "");
+      setStatusCell("svc-version", "v" + (cfg.latest_version_name || "2.7.12") + " (код " + (cfg.latest_version_code || 33) + ", мин " + (cfg.min_version_code || 28) + ")", "");
       setStatusCell(
         "svc-ads",
         cfg.ads_enabled ? "Включена, +" + (cfg.rewarded_ad_coins || 0) + " монет" : "Отключена",
@@ -609,6 +627,46 @@
 
     renderAuditTable((recentAudit || []).slice(0, 6), "overview-audit-body", "overview-audit-empty");
   }
+
+  function renderSelectedOverviewChart(stats) {
+    if (!stats) return;
+    var titleEl = document.getElementById("overview-chart-title");
+    var summaryEl = document.getElementById("chart-30d-summary");
+    var activity = stats.activity_by_day || [];
+    var series = [];
+
+    if (state.chartMode === "workouts") {
+      if (titleEl) titleEl.textContent = "Тренировки за 14 дней";
+      if (summaryEl) summaryEl.textContent = "Всего: " + (stats.workouts_total || 0);
+      series = activity.map(function (pt) {
+        return { date: pt.date, count: pt.workouts || 0 };
+      });
+    } else if (state.chartMode === "registrations") {
+      if (titleEl) titleEl.textContent = "Регистрации за 14 дней";
+      if (summaryEl) summaryEl.textContent = "За 30 дней: " + (stats.new_users_30d || 0);
+      series = stats.registrations_by_day || [];
+    } else {
+      if (titleEl) titleEl.textContent = "DAU за 14 дней";
+      if (summaryEl) summaryEl.textContent = "MAU 30 дн: " + (stats.mau_30d || 0);
+      series = activity.map(function (pt) {
+        return { date: pt.date, count: pt.dau || 0 };
+      });
+    }
+
+    renderRegistrationsChart(series);
+  }
+
+  document.querySelectorAll("#overview-chart-tabs .seg-tab").forEach(function (tab) {
+    tab.addEventListener("click", function () {
+      state.chartMode = tab.getAttribute("data-chart-mode") || "dau";
+      document.querySelectorAll("#overview-chart-tabs .seg-tab").forEach(function (t) {
+        var active = t === tab;
+        t.classList.toggle("is-active", active);
+        t.setAttribute("aria-selected", active ? "true" : "false");
+      });
+      renderSelectedOverviewChart(state.stats);
+    });
+  });
 
   function renderRegistrationsChart(series) {
     var wrap = document.getElementById("registrations-chart");
@@ -703,7 +761,7 @@
   }
 
   // =====================================================
-  // Рендер 2: Пользователи (поиск, фильтр, блокировка, CSV)
+  // Рендер 2: Пользователи (стрики, тренировки, монеты, LiveOps)
   // =====================================================
   function renderUsersTable() {
     var tbody = document.getElementById("users-table-body");
@@ -720,7 +778,7 @@
     state.users.forEach(function (u) {
       var tr = document.createElement("tr");
 
-      // Пользователь (email + display_name)
+      // Пользователь (email + имя + версия/устройство)
       var tdUser = document.createElement("td");
       var cell = document.createElement("div");
       cell.className = "user-cell";
@@ -734,20 +792,86 @@
         nm.textContent = u.display_name;
         cell.appendChild(nm);
       }
+      var metaParts = [];
+      if (u.app_version) metaParts.push("v" + u.app_version);
+      if (u.device_model) metaParts.push(u.device_model);
+      if (u.note) metaParts.push("Заметка: " + u.note);
+      if (metaParts.length) {
+        var ml = document.createElement("span");
+        ml.className = "user-meta-line";
+        ml.textContent = metaParts.join(" · ");
+        cell.appendChild(ml);
+      }
       tdUser.appendChild(cell);
       tr.appendChild(tdUser);
 
-      // Дата регистрации
-      var tdCreated = document.createElement("td");
-      tdCreated.className = "tabular";
-      tdCreated.textContent = formatDateTime(u.created_at);
-      tr.appendChild(tdCreated);
+      // Стрик
+      var tdStreak = document.createElement("td");
+      tdStreak.className = "tabular";
+      var sCell = document.createElement("div");
+      sCell.className = "metric-cell";
+      var sMain = document.createElement("span");
+      sMain.className = "metric-main" + ((u.streak_count || 0) > 0 ? " is-streak" : "");
+      sMain.textContent = (u.streak_count || 0) + " дн";
+      var sSub = document.createElement("span");
+      sSub.className = "metric-sub";
+      sSub.textContent = "Рекорд: " + (u.max_streak || 0) + " дн";
+      sCell.appendChild(sMain);
+      sCell.appendChild(sSub);
+      tdStreak.appendChild(sCell);
+      tr.appendChild(tdStreak);
 
-      // Обновлён
-      var tdUpdated = document.createElement("td");
-      tdUpdated.className = "tabular";
-      tdUpdated.textContent = formatDateTime(u.updated_at);
-      tr.appendChild(tdUpdated);
+      // Тренировки и сканы еды
+      var tdWork = document.createElement("td");
+      tdWork.className = "tabular";
+      var wCell = document.createElement("div");
+      wCell.className = "metric-cell";
+      var wMain = document.createElement("span");
+      wMain.className = "metric-main";
+      wMain.textContent = String(u.workouts_total || 0);
+      var wSub = document.createElement("span");
+      wSub.className = "metric-sub";
+      wSub.textContent = "Сегодня: " + (u.workouts_today || 0) + " · Еда: " + (u.food_scans_total || 0);
+      wCell.appendChild(wMain);
+      wCell.appendChild(wSub);
+      tdWork.appendChild(wCell);
+      tr.appendChild(tdWork);
+
+      // Монеты (+ ожидающие в очереди)
+      var tdCoins = document.createElement("td");
+      tdCoins.className = "tabular";
+      var cCell = document.createElement("div");
+      cCell.className = "metric-cell";
+      var cMain = document.createElement("span");
+      cMain.className = "metric-main is-coins";
+      cMain.textContent = String(u.fit_coins || 0);
+      var cSub = document.createElement("span");
+      cSub.className = "metric-sub";
+      if (u.pending_coins) {
+        cSub.textContent = (u.pending_coins > 0 ? "+" : "") + u.pending_coins + " в очереди";
+      } else {
+        cSub.textContent = "XP: " + (u.user_xp || 0);
+      }
+      cCell.appendChild(cMain);
+      cCell.appendChild(cSub);
+      tdCoins.appendChild(cCell);
+      tr.appendChild(tdCoins);
+
+      // Активность (последний визит + регистрация)
+      var tdSeen = document.createElement("td");
+      tdSeen.className = "tabular";
+      var aCell = document.createElement("div");
+      aCell.className = "metric-cell";
+      var aMain = document.createElement("span");
+      aMain.className = "metric-main";
+      aMain.textContent = u.last_seen_at ? formatDateTime(u.last_seen_at) : "Нет синка SDK";
+      var aSub = document.createElement("span");
+      aSub.className = "metric-sub";
+      aSub.textContent = "Рег: " + formatDateTime(u.created_at);
+      aCell.appendChild(aMain);
+      aCell.appendChild(aSub);
+      tdSeen.appendChild(aCell);
+      tr.appendChild(tdSeen);
 
       // Статус
       var tdStatus = document.createElement("td");
@@ -757,20 +881,20 @@
       tdStatus.appendChild(st);
       tr.appendChild(tdStatus);
 
-      // Заметка
-      var tdNote = document.createElement("td");
-      var noteDiv = document.createElement("div");
-      noteDiv.className = "note-cell";
-      noteDiv.textContent = u.note || "Нет заметки";
-      if (u.note) noteDiv.title = u.note;
-      tdNote.appendChild(noteDiv);
-      tr.appendChild(tdNote);
-
       // Действия
       var tdAct = document.createElement("td");
       tdAct.className = "col-actions";
       var actionsWrap = document.createElement("div");
       actionsWrap.className = "row-actions";
+
+      var grantBtn = document.createElement("button");
+      grantBtn.type = "button";
+      grantBtn.className = "row-action-btn is-accent";
+      grantBtn.textContent = "Монеты";
+      grantBtn.addEventListener("click", function () {
+        openGrantModal(u.email, u.display_name || u.email);
+      });
+      actionsWrap.appendChild(grantBtn);
 
       var editBtn = document.createElement("button");
       editBtn.type = "button";
@@ -784,7 +908,7 @@
       var blockBtn = document.createElement("button");
       blockBtn.type = "button";
       blockBtn.className = "row-action-btn " + (u.is_blocked ? "is-ok" : "is-warn");
-      blockBtn.textContent = u.is_blocked ? "Разблокировать" : "Заблокировать";
+      blockBtn.textContent = u.is_blocked ? "Разблокировать" : "Ограничить";
       blockBtn.addEventListener("click", function () {
         toggleUserBlock(u);
       });
@@ -797,7 +921,7 @@
       delBtn.addEventListener("click", function () {
         openConfirm(
           "Удалить пользователя?",
-          "Учётная запись " + u.email + " и все её коды подтверждения будут удалены из YDB без возможности восстановления.",
+          "Учётная запись " + u.email + ", телеметрия и все её коды подтверждения будут удалены из YDB без возможности восстановления.",
           function () {
             deleteUser(u.email);
           }
@@ -808,6 +932,128 @@
       tdAct.appendChild(actionsWrap);
       tr.appendChild(tdAct);
       tbody.appendChild(tr);
+    });
+  }
+
+  function renderGrantsTable() {
+    var tbody = document.getElementById("grants-table-body");
+    var emptyEl = document.getElementById("grants-empty");
+    var metaEl = document.getElementById("grants-total-meta");
+    if (!tbody) return;
+    tbody.textContent = "";
+    if (metaEl) metaEl.textContent = "Всего: " + state.grants.length;
+
+    if (!state.grants.length) {
+      if (emptyEl) emptyEl.removeAttribute("hidden");
+      return;
+    }
+    if (emptyEl) emptyEl.setAttribute("hidden", "");
+
+    state.grants.slice(0, 40).forEach(function (g) {
+      var tr = document.createElement("tr");
+
+      var tdDate = document.createElement("td");
+      tdDate.className = "tabular";
+      tdDate.textContent = formatDateTime(g.created_at);
+      tr.appendChild(tdDate);
+
+      var tdUser = document.createElement("td");
+      tdUser.textContent = g.email || "";
+      tr.appendChild(tdUser);
+
+      var tdReward = document.createElement("td");
+      tdReward.className = "tabular";
+      var parts = [];
+      if (g.coins_delta) parts.push((g.coins_delta > 0 ? "+" : "") + g.coins_delta + " монет");
+      if (g.streak_delta) parts.push((g.streak_delta > 0 ? "+" : "") + g.streak_delta + " дн стрика");
+      if (g.freezes_delta) parts.push("+" + g.freezes_delta + " заморозка");
+      tdReward.textContent = parts.join(" · ") || "0";
+      tr.appendChild(tdReward);
+
+      var tdReason = document.createElement("td");
+      tdReason.textContent = g.reason || "";
+      tr.appendChild(tdReason);
+
+      var tdSt = document.createElement("td");
+      var st = document.createElement("span");
+      st.className = "status-cell " + (g.claimed ? "status-active" : "status-pinned");
+      st.textContent = g.claimed ? "Получено (" + formatDateTime(g.claimed_at) + ")" : "Ожидает входа";
+      tdSt.appendChild(st);
+      tr.appendChild(tdSt);
+
+      tbody.appendChild(tr);
+    });
+  }
+
+  function openGrantModal(email, label) {
+    document.getElementById("grant-target-email").value = email;
+    document.getElementById("grant-target-label").textContent =
+      email === "__ALL__" ? "Получатель: Все пользователи VesselFit (" + state.users.length + ")" : "Получатель: " + label + (label !== email ? " (" + email + ")" : "");
+    document.getElementById("grant-coins").value = "100";
+    document.getElementById("grant-streak").value = "0";
+    document.getElementById("grant-freezes").value = "0";
+    document.getElementById("grant-reason").value = "Подарок от команды VesselFit!";
+    openModal("modal-grant");
+  }
+
+  document.querySelectorAll("#grant-coin-presets .preset-btn").forEach(function (btn) {
+    btn.addEventListener("click", function () {
+      var val = btn.getAttribute("data-coins") || "100";
+      var inp = document.getElementById("grant-coins");
+      if (inp) inp.value = val;
+    });
+  });
+
+  var grantAllBtn = document.getElementById("grant-all-btn");
+  if (grantAllBtn) {
+    grantAllBtn.addEventListener("click", function () {
+      openGrantModal("__ALL__", "Все пользователи");
+    });
+  }
+
+  var grantForm = document.getElementById("grant-form");
+  if (grantForm) {
+    grantForm.addEventListener("submit", function (e) {
+      e.preventDefault();
+      var submitBtn = document.getElementById("grant-submit-btn");
+      var targetEmail = document.getElementById("grant-target-email").value;
+      var coinsDelta = parseInt(document.getElementById("grant-coins").value, 10) || 0;
+      var streakDelta = parseInt(document.getElementById("grant-streak").value, 10) || 0;
+      var freezesDelta = parseInt(document.getElementById("grant-freezes").value, 10) || 0;
+      var reason = document.getElementById("grant-reason").value.trim() || "Подарок от команды VesselFit!";
+
+      if (coinsDelta === 0 && streakDelta === 0 && freezesDelta === 0) {
+        showToast("Укажите монеты, стрик или заморозки", "error");
+        return;
+      }
+
+      if (submitBtn) submitBtn.disabled = true;
+      apiCall("admin_grant_reward", {
+        email: targetEmail,
+        coins_delta: coinsDelta,
+        streak_delta: streakDelta,
+        freezes_delta: freezesDelta,
+        reason: reason
+      })
+        .then(function (data) {
+          closeModal("modal-grant");
+          showToast(data.message || "Награда поставлена в очередь", "success");
+          return Promise.all([loadUsers(), loadOverview()]);
+        })
+        .catch(function (err) {
+          showToast(err.message || "Не удалось выдать награду", "error");
+        })
+        .finally(function () {
+          if (submitBtn) submitBtn.disabled = false;
+        });
+    });
+  }
+
+  var usersSortSelect = document.getElementById("users-sort");
+  if (usersSortSelect) {
+    usersSortSelect.addEventListener("change", function () {
+      state.userSortBy = usersSortSelect.value || "last_seen";
+      loadUsers();
     });
   }
 
@@ -903,14 +1149,20 @@
         showToast("Нет пользователей для экспорта");
         return;
       }
-      var rows = [["email", "display_name", "status", "created_at", "updated_at", "note"]];
+      var rows = [["email", "display_name", "streak", "max_streak", "workouts_total", "workouts_today", "fit_coins", "food_scans", "app_version", "last_seen", "status", "note"]];
       state.users.forEach(function (u) {
         rows.push([
           u.email || "",
           u.display_name || "",
+          u.streak_count || 0,
+          u.max_streak || 0,
+          u.workouts_total || 0,
+          u.workouts_today || 0,
+          u.fit_coins || 0,
+          u.food_scans_total || 0,
+          u.app_version || "",
+          formatDateTime(u.last_seen_at),
           u.is_blocked ? "blocked" : "active",
-          formatDateTime(u.created_at),
-          formatDateTime(u.updated_at),
           u.note || ""
         ]);
       });
